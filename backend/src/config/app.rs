@@ -16,6 +16,10 @@ pub struct Config {
     pub auth_discovery_uri: String,
     /// The `client_id` the frontend should use to log in its users.
     pub client_id: String,
+    /// Comma-separated list of allowed CORS origins.
+    ///
+    /// Falls back to the default development origins when not set.
+    pub cors_allowed_origins: Vec<String>,
 }
 
 impl Config {
@@ -42,11 +46,20 @@ impl Config {
         let client_id = env::var("AUTH_CLIENT_ID")
             .map_err(|_| "Failed to get AUTH_CLIENT_ID from environment.")?;
 
+        let cors_allowed_origins = env::var("CORS_ALLOWED_ORIGINS")
+            .unwrap_or_default()
+            .split(',')
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(String::from)
+            .collect();
+
         Ok(Self {
             bind_address: (host, port),
             database_url,
             auth_discovery_uri,
             client_id,
+            cors_allowed_origins,
         })
     }
 }

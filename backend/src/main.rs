@@ -88,9 +88,10 @@ async fn main() -> std::io::Result<()> {
     let data = config::data::init(&config.database_url);
     start_cronjobs(data.pool.clone());
 
+    let cors_origins = config.cors_allowed_origins.clone();
     HttpServer::new(move || {
         App::new()
-            .wrap(cors_configuration())
+            .wrap(cors_configuration(&cors_origins))
             .app_data(data.clone())
             .configure(routes::config)
             .configure(api_doc::config)
@@ -102,15 +103,30 @@ async fn main() -> std::io::Result<()> {
     .await
 }
 
+/// Default CORS origins used when `CORS_ALLOWED_ORIGINS` is not set.
+const DEFAULT_CORS_ORIGINS: &[&str] = &[
+    "http://localhost:5173",
+    "https://pr.permaplant.net",
+    "https://dev.permaplant.net",
+    "https://www.permaplant.net",
+    "https://cloud.permaplant.net",
+];
+
 /// Create a CORS configuration for the server.
-fn cors_configuration() -> Cors {
-    Cors::default()
-        .allowed_origin("http://localhost:5173")
-        .allowed_origin("https://pr.permaplant.net")
-        .allowed_origin("https://dev.permaplant.net")
-        .allowed_origin("https://www.permaplant.net")
-        .allowed_origin("https://cloud.permaplant.net")
-        .allowed_methods(vec!["GET", "POST", "PUT", "PATCH", "DELETE"])
+///
+/// Uses `origins` when non-empty, otherwise falls back to [`DEFAULT_CORS_ORIGINS`].
+fn cors_configuration(origins: &[String]) -> Cors {
+    let effective: Vec<&str> = if origins.is_empty() {
+        DEFAULT_CORS_ORIGINS.to_vec()
+    } else {
+        origins.iter().map(String::as_str).collect()
+    };
+
+    let mut cors = Cors::default();
+    for origin in effective {
+        cors = cors.allowed_origin(origin);
+    }
+    cors.allowed_methods(vec!["GET", "POST", "PUT", "PATCH", "DELETE"])
         .allowed_headers(vec![
             http::header::AUTHORIZATION,
             http::header::ACCEPT,
